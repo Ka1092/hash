@@ -71,6 +71,7 @@ int main(void) {
     }
 
     fclose(fin);
+
     FILE *fout = fopen("output.bin", "wb");
     fwrite(&k, sizeof(uint32_t), 1, fout);
     for (uint32_t i = 0; i < k; i++) {
