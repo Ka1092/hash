@@ -5,6 +5,7 @@
 
 typedef struct {
     uint64_t *keys;
+    uint64_t *vals;
     uint8_t *used;
     uint32_t capacity;
     uint32_t size;
@@ -19,20 +20,21 @@ static inline uint64_t mix64(uint64_t x) {
     return x;
 }
 
-void inline HT_init(H64U32*ht, uint32_t N) {
+void HT_init(H64U32*ht, uint32_t N) {
     uint64_t capacity = N*10u/7u;
     ht->capacity = capacity;
     ht->size = 0;
+    ht->vals = malloc(capacity * sizeof(uint64_t));
     ht->keys = malloc(capacity * sizeof(uint64_t));
     ht->used = malloc(capacity * sizeof(uint8_t));
     memset(ht->used, 0, capacity * sizeof(uint8_t));
 }
 
-int HT_insert(H64U32* ht, uint64_t key) {
+int64_t HT_insert(H64U32* ht, uint64_t key, uint64_t val) {
     uint64_t i = (uint64_t)mix64(key) % ht->capacity;
     while (ht->used[i]) {
         if (ht->keys[i] == key) {
-            return 1;
+            return ht->vals[i];
         }
         i++;
         if (i >= ht->capacity) {
@@ -40,45 +42,42 @@ int HT_insert(H64U32* ht, uint64_t key) {
         }
     }
     ht->keys[i] = key;
+    ht->vals[i] = val;
     ht->used[i] = 1;
     ht->size++;
-    return 0;
+    return -1;
 }
 
 void HT_free(H64U32* ht) {
     free(ht->keys);
     free(ht->used);
+    free(ht->vals);
     free(ht);
     return;
 }
+//////////////////////////////////////////////
+uint64_t a,b,c, M;
+
+uint64_t func ( uint64_t s ) {
+    return ( s * s * a + s * b + c ) % M ;
+}
 
 int main(void) {
-    FILE *fin = fopen("input.bin", "rb");
-    int32_t N;
-    fread(&N, sizeof(int32_t), 1, fin);
+    scanf("%llu", &M);
+    scanf("%llu %llu %llu", &a, &b, &c);
 
-    uint32_t* _keys = malloc(N * sizeof(uint32_t));
-    uint64_t k = 0;
-    H64U32 *ht = malloc(sizeof(H64U32));
-    HT_init(ht, N);
-    for (uint32_t i = 0; i < N; i++) {
-        int32_t x;
-        fread(&x, sizeof(int32_t), 1, fin);
-        uint64_t key = (uint64_t)(uint32_t)x;
-        if (!HT_insert(ht,key)) {
-            _keys[k++] = key;
-        }
+
+    H64U32 *ht = (H64U32*)malloc(sizeof(H64U32));
+    HT_init(ht, 2000000);
+    uint64_t i = 1;
+    uint64_t j = 0;
+
+    int64_t res;
+    while (j <= 2000000 && (res = HT_insert(ht, i, j)) == -1) {
+        i = func(i);
+        j++;
     }
-
-    fclose(fin);
-
-    FILE *fout = fopen("output.bin", "wb");
-    fwrite(&k, sizeof(uint32_t), 1, fout);
-    for (uint32_t i = 0; i < k; i++) {
-        fwrite(&_keys[i], sizeof(uint32_t), 1, fout);
-    }
-    fclose(fout);
-    HT_free(ht);
+    printf("%llu %llu", res, j);
 
     return 0;
 }
