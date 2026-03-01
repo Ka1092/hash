@@ -4,11 +4,10 @@
 #include <string.h>
 
 typedef struct {
-    uint64_t *keys;
-    uint64_t *vals;
+    uint32_t *keys;
+    uint32_t *vals;
     uint8_t *used;
     uint32_t capacity;
-    uint32_t size;
 } H64U32;
 
 static inline uint64_t mix64(uint64_t x) {
@@ -23,18 +22,18 @@ static inline uint64_t mix64(uint64_t x) {
 void HT_init(H64U32*ht, uint32_t N) {
     uint64_t capacity = N*10u/7u;
     ht->capacity = capacity;
-    ht->size = 0;
-    ht->vals = malloc(capacity * sizeof(uint64_t));
-    ht->keys = malloc(capacity * sizeof(uint64_t));
+    ht->vals = malloc(capacity * sizeof(uint32_t));
+    ht->keys = malloc(capacity * sizeof(uint32_t));
     ht->used = malloc(capacity * sizeof(uint8_t));
     memset(ht->used, 0, capacity * sizeof(uint8_t));
 }
 
-int64_t HT_insert(H64U32* ht, uint64_t key, uint64_t val) {
-    uint64_t i = (uint64_t)mix64(key) % ht->capacity;
+uint32_t HT_insert(H64U32* ht, uint32_t key, uint32_t x, uint32_t *out) {
+    uint32_t i = (uint32_t)(mix64(key) % ht->capacity);
     while (ht->used[i]) {
         if (ht->keys[i] == key) {
-            return ht->vals[i];
+            *out = ht->vals[i];
+            return 1;
         }
         i++;
         if (i >= ht->capacity) {
@@ -42,10 +41,9 @@ int64_t HT_insert(H64U32* ht, uint64_t key, uint64_t val) {
         }
     }
     ht->keys[i] = key;
-    ht->vals[i] = val;
+    ht->vals[i] = x;
     ht->used[i] = 1;
-    ht->size++;
-    return -1;
+    return 0;
 }
 
 void HT_free(H64U32* ht) {
@@ -55,29 +53,27 @@ void HT_free(H64U32* ht) {
     free(ht);
     return;
 }
-//////////////////////////////////////////////
-uint64_t a,b,c, M;
-
-uint64_t func ( uint64_t s ) {
-    return ( s * s * a + s * b + c ) % M ;
-}
 
 int main(void) {
-    scanf("%llu", &M);
-    scanf("%llu %llu %llu", &a, &b, &c);
+    H64U32* ht = malloc(sizeof(H64U32));
+    HT_init(ht, 200000);
 
+    uint32_t x=0;
+    while (x<200000) {
+        uint32_t key, old_val;
+        printf("eval %u\n", x);
+        fflush(stdout);
 
-    H64U32 *ht = (H64U32*)malloc(sizeof(H64U32));
-    HT_init(ht, 2000000);
-    uint64_t i = 1;
-    uint64_t j = 0;
-
-    int64_t res;
-    while (j <= 2000000 && (res = HT_insert(ht, i, j)) == -1) {
-        i = func(i);
-        j++;
+        scanf("%u", &key);
+        if (HT_insert(ht, key, x, &old_val)) {
+            printf("answer %u %u\n", old_val, x);
+            fflush(stdout);
+            HT_free(ht);
+            return 0;
+        }
+        x++;
     }
-    printf("%llu %llu", res, j);
 
+    HT_free(ht);
     return 0;
 }
