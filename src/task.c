@@ -4,7 +4,7 @@
 #include <string.h>
 
 typedef struct {
-    uint32_t *keys;
+    uint64_t *keys;
     uint32_t *vals;
     uint8_t *used;
     uint32_t capacity;
@@ -19,17 +19,17 @@ static inline uint64_t mix64(uint64_t x) {
     return x;
 }
 
-void HT_init(H64U32*ht, uint32_t N) {
-    uint64_t capacity = N*10u/7u;
+void HT_init(H64U32 *ht, uint32_t N) {
+    uint64_t capacity = N * 10u / 7u;
     ht->capacity = capacity;
     ht->vals = malloc(capacity * sizeof(uint32_t));
-    ht->keys = malloc(capacity * sizeof(uint32_t));
+    ht->keys = malloc(capacity * sizeof(uint64_t));
     ht->used = malloc(capacity * sizeof(uint8_t));
     memset(ht->used, 0, capacity * sizeof(uint8_t));
 }
 
-uint32_t HT_insert(H64U32* ht, uint32_t key, uint32_t x, uint32_t *out) {
-    uint32_t i = (uint32_t)(mix64(key) % ht->capacity);
+uint64_t HT_insert(H64U32 *ht, uint64_t key, uint32_t color, uint32_t *out) {
+    uint64_t i = (uint64_t) (mix64(key) % ht->capacity);
     while (ht->used[i]) {
         if (ht->keys[i] == key) {
             *out = ht->vals[i];
@@ -37,16 +37,16 @@ uint32_t HT_insert(H64U32* ht, uint32_t key, uint32_t x, uint32_t *out) {
         }
         i++;
         if (i >= ht->capacity) {
-            i=0;
+            i = 0;
         }
     }
     ht->keys[i] = key;
-    ht->vals[i] = x;
+    ht->vals[i] = color;
     ht->used[i] = 1;
     return 0;
 }
 
-void HT_free(H64U32* ht) {
+void HT_free(H64U32 *ht) {
     free(ht->keys);
     free(ht->used);
     free(ht->vals);
@@ -55,25 +55,46 @@ void HT_free(H64U32* ht) {
 }
 
 int main(void) {
-    H64U32* ht = malloc(sizeof(H64U32));
-    HT_init(ht, 200000);
+    long N, B;
+    scanf("%ld %ld", &N, &B);
 
-    uint32_t x=0;
-    while (x<200000) {
-        uint32_t key, old_val;
-        printf("eval %u\n", x);
-        fflush(stdout);
+    char *str = malloc(N + 1);
+    scanf("%s", str);
 
-        scanf("%u", &key);
-        if (HT_insert(ht, key, x, &old_val)) {
-            printf("answer %u %u\n", old_val, x);
-            fflush(stdout);
-            HT_free(ht);
-            return 0;
-        }
-        x++;
+    H64U32 *ht = malloc(sizeof(H64U32));
+    HT_init(ht, N - B + 1);
+
+    uint64_t P = 80306301;
+    uint64_t p = 1;
+
+    for (uint32_t i = 1; i < B; i++) {
+        p *= P;
     }
 
+    uint64_t hash = 0;
+    for (uint32_t i = 0; i < B; i++) {
+        hash = hash * P + str[i] - 'a' + 1;
+    }
+    uint32_t color = 0;
+    uint32_t existing;
+    if (!HT_insert(ht, hash, color, &existing)) {
+        printf("%u ", color);
+        color++;
+    } else
+        printf("%u ", existing);
+
+    for (uint32_t i = B; i < N; i++) {
+        hash -= (uint64_t) (str[i-B] - 'a' + 1) * p;
+        hash = hash * P + str[i] - 'a' + 1;
+
+        if (!HT_insert(ht, hash, color, &existing)) {
+            printf("%u ", color);
+            color++;
+        } else
+            printf("%u ", existing);
+    }
+
+    free(str);
     HT_free(ht);
     return 0;
 }
